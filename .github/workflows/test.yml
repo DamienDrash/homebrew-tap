@@ -38,3 +38,10 @@ jobs:
           brew install --cask damiendrash/tap/404me
           spctl -a -vv /Applications/404ME.app
           brew uninstall --cask --zap damiendrash/tap/404me
+      - name: Desktop app (cask ferris-idea, Apple Silicon)
+        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+        run: |
+          brew install --cask damiendrash/tap/ferris-idea
+          spctl -a -vv /Applications/FerrisIDEA.app
+          ferris-idea --version
+          brew uninstall --cask --zap damiendrash/tap/ferris-idea
