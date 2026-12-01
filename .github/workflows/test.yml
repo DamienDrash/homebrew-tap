@@ -1,0 +1,40 @@
+name: Install from the tap
+
+# Installs exactly as users do: from this tap on GitHub.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - name: Command line (formula four04me)
+        run: |
+          eval "$($(command -v brew || echo /home/linuxbrew/.linuxbrew/bin/brew) shellenv)"
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          brew tap damiendrash/tap
+          brew trust damiendrash/tap
+          brew install damiendrash/tap/four04me
+          brew test damiendrash/tap/four04me
+          404me --version
+      - name: Desktop app (cask 404me)
+        if: runner.os == 'macOS'
+        run: |
+          brew install --cask damiendrash/tap/404me
+          spctl -a -vv /Applications/404ME.app
+          brew uninstall --cask --zap damiendrash/tap/404me
