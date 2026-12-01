@@ -1,0 +1,79 @@
+name: Follow Ferris IDEA releases
+
+# Keeps Casks/ferris-idea.rb at the newest published release of DamienDrash/ferris-idea without a
+# personal token: the release is public, and this run's own token writes to this repository only.
+# The cask's checksum is the DMG's `.sha256` file of that release, compared with GitHub's own digest
+# of the uploaded DMG (two independent records); a mismatch stops the run. After a change the
+# install test (test.yml) is started, because a push by this run's token starts no workflow itself.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-ferris-idea
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # commit the cask
+      actions: write # start test.yml after a change
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true # this job pushes the cask with the job's token
+      - name: Newest release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          json=$(gh api repos/DamienDrash/ferris-idea/releases/latest)
+          tag=$(jq -r .tag_name <<<"$json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected tag $tag"; exit 1; }
+          v="${tag#v}"
+          dmg="FerrisIDEA-$v-macos-arm64.dmg"
+          digest=$(jq -r --arg n "$dmg" '.assets[] | select(.name == $n) | .digest // ""' <<<"$json")
+          if [ -z "$digest" ]; then
+            echo "Release $tag has no $dmg yet; nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha=$(curl -fsSL --retry 3 "https://github.com/DamienDrash/ferris-idea/releases/download/$tag/$dmg.sha256" | cut -d' ' -f1)
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::no checksum in $dmg.sha256"; exit 1; }
+          [ "sha256:$sha" = "$digest" ] || { echo "::error::$dmg.sha256 ($sha) differs from GitHub's digest ($digest)"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Update the cask
+        if: steps.rel.outputs.version != ''
+        id: cask
+        env:
+          V: ${{ steps.rel.outputs.version }}
+          SHA: ${{ steps.rel.outputs.sha }}
+        run: |
+          set -euo pipefail
+          f=Casks/ferris-idea.rb
+          sed -i -E "s/^  version \"[^\"]+\"$/  version \"$V\"/; s/^  sha256 \"[0-9a-f]{64}\"$/  sha256 \"$SHA\"/" "$f"
+          grep -qx "  version \"$V\"" "$f" && grep -qx "  sha256 \"$SHA\"" "$f" || { echo "::error::could not set version and sha256 in $f"; exit 1; }
+          if git diff --quiet; then
+            echo "The cask already names Ferris IDEA $V." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -am "Ferris IDEA $V" -m "Written by bump-ferris-idea.yml from the release's checksum."
+          git push -q origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Cask ferris-idea set to $V." >> "$GITHUB_STEP_SUMMARY"
+      - name: Install test
+        if: steps.cask.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run test.yml -R "$GITHUB_REPOSITORY" --ref main
