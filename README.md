@@ -1,6 +1,6 @@
 # Homebrew tap of DamienDrash
 
-Apps: [404ME](#404me) and [Ferris IDEA](#ferris-idea).
+Apps: [404ME](#404me), [Ferris IDEA](#ferris-idea) and [Sayglyph](#sayglyph).
 
 ## 404ME
 
@@ -25,3 +25,13 @@ brew install --cask damiendrash/tap/ferris-idea
 ```
 
 The cask is generated per release by [`scripts/packaging/generate.py`](https://github.com/DamienDrash/ferris-idea/blob/main/scripts/packaging/generate.py) from the release's checksums and checked by the Packages workflow of the Ferris IDEA repository before it is copied here. Please open issues in the [Ferris IDEA repository](https://github.com/DamienDrash/ferris-idea/issues).
+
+## Sayglyph
+
+[Sayglyph](https://github.com/DamienDrash/sayglyph): free, local dictation – hold fn, speak, release, and clean text appears in any app. Whisper and a local language model run on your Mac. The cask installs the signed and notarized app for macOS on Apple Silicon and links the `sayglyph` command (including the MCP server).
+
+```bash
+brew install --cask damiendrash/tap/sayglyph
+```
+
+The cask is generated per release by [`scripts/packaging/generate.py`](https://github.com/DamienDrash/sayglyph/blob/main/scripts/packaging/generate.py) from the release's checksums and checked by the Packages workflow of the Sayglyph repository before it is copied here. Please open issues in the [Sayglyph repository](https://github.com/DamienDrash/sayglyph/issues).
