@@ -29,6 +29,12 @@ jobs:
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           brew tap damiendrash/tap
           brew trust damiendrash/tap
+          # A pull request tests its own files, not those of main.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            tap=$(brew --repository damiendrash/tap)
+            git -C "$tap" fetch -q origin "$GITHUB_REF"
+            git -C "$tap" checkout -q FETCH_HEAD
+          fi
           brew install damiendrash/tap/four04me
           brew test damiendrash/tap/four04me
           404me --version
@@ -38,10 +44,11 @@ jobs:
           brew install --cask damiendrash/tap/404me
           spctl -a -vv /Applications/404ME.app
           brew uninstall --cask --zap damiendrash/tap/404me
-      - name: Desktop app (cask ferris-idea, Apple Silicon)
-        if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      - name: Desktop app (cask ferris-idea, Apple silicon and Intel)
+        if: runner.os == 'macOS'
         run: |
           brew install --cask damiendrash/tap/ferris-idea
           spctl -a -vv /Applications/FerrisIDEA.app
+          file "$(readlink -f "$(command -v ferris-idea)")"
           ferris-idea --version
           brew uninstall --cask --zap damiendrash/tap/ferris-idea
